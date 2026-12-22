@@ -43,7 +43,7 @@ nav a:hover{color:var(--red)}
 .view{position:absolute;inset:0;overflow:hidden}
 #brain{width:100%;height:100%;cursor:grab;touch-action:pan-y;outline-offset:-6px}
 #brain.on{cursor:grabbing}
-.fallback{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.fallback{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:right center}
 .panel{position:relative;min-height:100vh;min-height:100svh;display:flex;align-items:center;padding:5rem var(--side) 3rem;pointer-events:none}
 /* hero: name and brain side by side in wide windows, brain above the name in tall ones; site.js fits the brain to the space that is left */
 .stage{--side:max(var(--gut),(100vw - 208svh)/2)}
@@ -210,6 +210,7 @@ dialog img{width:min(92vw,900px);max-height:92vh;object-fit:contain}
   .stage{--side:var(--gut)}
   .panel{align-items:flex-end;padding-bottom:clamp(1.5rem,3svh,2.6rem)}
   .intro .inner{width:100%}
+  .fallback{height:54%;top:5%;bottom:auto}
   h1{font-size:min(15.5vw,10.4svh)}
   .scale{display:none}
   .lede{font-size:clamp(1.2rem,2.3vw,1.7rem);max-width:44rem}
