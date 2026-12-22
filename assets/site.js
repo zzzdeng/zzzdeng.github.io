@@ -34,12 +34,12 @@ box.onclick = e => { if (e.target === box || e.target.closest('.close')) box.clo
   };
   let wave = 'sym', W = 0, H = 0, dpr = 1, ys, beam = 0, clock = 0, y = 0, last = 0, run = false; const PERIOD = 900;
   const size = () => { dpr = Math.min(devicePixelRatio || 1, 2); W = Math.round(el.clientWidth * dpr); H = Math.round(el.clientHeight * dpr); if (!W || (el.width === W && el.height === H)) return; el.width = W; el.height = H; ys = new Float32Array(W + 1); beam = 0; };
-  const level = v => H / 2 - v * H * .31;
+  const MID = .42, level = v => H * MID - v * H * .29;
   const put = (x, now) => { const target = WAVES[wave][1](x / W * 10 + clock); y += (target - y) * (1 - Math.exp(-14 / dpr / (W / dpr / 330))); ys[x] = y + (Math.random() - .5) * .022; };
   function paint(now) {
     g.clearRect(0, 0, W, H); g.lineWidth = dpr; g.strokeStyle = '#ffffff14'; g.beginPath();
     for (let i = 1; i < 10; i++) { const x = Math.round(i * W / 10) + .5; g.moveTo(x, 0); g.lineTo(x, H); } for (let i = 1; i < 6; i++) { const v = Math.round(i * H / 6) + .5; g.moveTo(0, v); g.lineTo(W, v); } g.stroke();
-    g.strokeStyle = '#ffffff3d'; g.beginPath(); for (let i = 1; i < 50; i++) { const x = Math.round(i * W / 50) + .5, k = (i % 5 ? 2 : 4) * dpr; g.moveTo(x, H / 2 - k); g.lineTo(x, H / 2 + k); } g.stroke();
+    g.strokeStyle = '#ffffff3d'; g.beginPath(); for (let i = 1; i < 50; i++) { const x = Math.round(i * W / 50) + .5, k = (i % 5 ? 2 : 4) * dpr; g.moveTo(x, H * MID - k); g.lineTo(x, H * MID + k); } g.stroke();
     g.lineJoin = g.lineCap = 'round'; g.globalCompositeOperation = 'lighter';
     const step = Math.max(8, Math.round(W / 60));
     for (const [w, a, c] of [[9, .10, '242,58,64'], [4.5, .26, '242,58,64'], [1.7, 1, '255,120,112']]) for (let s = 0; s < W; s += step) {
