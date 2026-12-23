@@ -62,9 +62,9 @@ box.onclick = e => { if (e.target === box || e.target.closest('.close')) box.clo
 }
 
 const papers = $$('.paper'), more = $('#more'); let group = '', all = false;
-const showPapers = () => { let n = 0; papers.forEach(p => { const ok = !group || p.dataset.group === group; if (ok) n++; p.hidden = !ok || (!group && !all && n > 8); }); more.hidden = !!group || all; };
+const showPapers = () => { let n = 0; papers.forEach(p => { const ok = !group || p.dataset.group === group; if (ok) n++; p.hidden = !ok || (!group && !all && n > 8); }); more.hidden = !!group; more.textContent = all ? 'Show fewer papers' : 'Show more papers'; };
 $$('.filters button').forEach(b => b.onclick = () => { group = b.dataset.g; $$('.filters button').forEach(x => x.setAttribute('aria-pressed', x === b)); showPapers(); });
-more.onclick = () => { all = true; showPapers(); $('a', papers[8]).focus({preventScroll: true}); };
+more.onclick = () => { const y = more.getBoundingClientRect().top; all = !all; showPapers(); if (all) $('a', papers[8]).focus({preventScroll: true}); else scrollBy({top: more.getBoundingClientRect().top - y, behavior: 'instant'}); };
 showPapers();
 
 $$('.soon').forEach(b => { if (new Date() > new Date(b.dataset.until)) b.remove(); }); // the Upcoming label drops off by itself after the event
