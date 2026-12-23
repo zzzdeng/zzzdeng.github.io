@@ -363,7 +363,8 @@ function draw() {
 }
 let last = 0, running = false;
 function tick(now) {
-  const dt = Math.min(50, now - last || 16), wait = last ? Math.min(200, now - last) : 0; last = now; if (crisp) { slow = wait > 33 ? slow + wait : Math.max(0, slow - 40); if (slow > 600) { crisp = false; dirty = true; } } const k = calm ? 1 : 1 - Math.exp(-dt / (drag === 'coil' ? 45 : 260)), ky = calm ? 1 : 1 - Math.exp(-dt / (drag ? 40 : 320));
+  const dt = Math.min(50, now - last || 16), wait = last ? Math.min(200, now - last) : 0; last = now; if (crisp) { slow = wait > 45 ? slow + wait : Math.max(0, slow - 60); if (slow > 700) { // some browsers hold motion at 30 frames a second (33 ms), which is fine;
+      crisp = false; dirty = true; } } const k = calm ? 1 : 1 - Math.exp(-dt / (drag === 'coil' ? 45 : 260)), ky = calm ? 1 : 1 - Math.exp(-dt / (drag ? 40 : 320));
   twGoal = twistFor(goal); const dd = V.add(goal, dir, -1), move = Math.hypot(...dd) + Math.abs(twGoal - twist) + Math.abs(size - R) / 20, turn = Math.abs(yawG - yaw) + Math.abs(pitchG - pitch);
   if (move > 5e-4 || dirty) { dir = V.norm(V.add(dir, dd, k)); twist += (twGoal - twist) * k; R += (size - R) * (calm ? 1 : 1 - Math.exp(-dt / 70)); if (Math.abs(size - R) < .02) R = size; placeCoil(); }
   if (move > 5e-4 || turn > 5e-4 || dirty) { yaw += (yawG - yaw) * ky; pitch += (pitchG - pitch) * ky; draw(); dirty = false; }
