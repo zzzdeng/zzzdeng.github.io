@@ -263,7 +263,7 @@ void main(){gl_Position=vp*vec4(P+eye*2.,1.);vec3 N=normalize(S);float f=dot(N,e
  float h1=hh(mod(id,997.)*.731),rate=act>.35?7.:x*heat>.25+.3*hh(mod(id,613.))?4.5:.55;
  bit=step(.5,hh(mod(id,4093.)*.0917+floor(tm*rate+h1*9.)*.417));
  int n=gl_VertexID+1;idc=vec3(n&255,(n>>8)&255,(n>>16)&255)/255.;
- gl_PointSize=idp?2.:8.*dp;if(f<-.05)gl_Position=vec4(2.,2.,2.,1.);}`,
+ gl_PointSize=idp?3.*dp:8.*dp;if(f<-.05)gl_Position=vec4(2.,2.,2.,1.);}`,
 `in vec3 col;flat in float al;flat in float bit;flat in vec3 idc;uniform bool idp;out vec4 c;
 void main(){if(idp){c=vec4(idc,1.);return;}vec2 p=(gl_PointCoord-.5)*vec2(10.56,-10.56);
  float d0=abs(length(p/vec2(1.85,3.05))-1.)*1.85-.66;
@@ -445,6 +445,10 @@ function draw() {
   const lamp = V.norm(V.add(V.add(cam.f.map(x => x * .75), cam.up, .8), cam.right, -.45));
   const use = P => { gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.vp, false, cam.m); gl.uniform3fv(P.u.eye, cam.f); if (P.u.lamp) gl.uniform3fv(P.u.lamp, lamp); if (P.u.peak) gl.uniform1f(P.u.peak, peak); };
   const brain = far => { use(P1); gl.uniform1f(P1.u.dp, dpr); gl.uniform1f(P1.u.heat, heat); gl.uniform1f(P1.u.tm, calm ? 0 : performance.now() / 1000 % 3600); gl.uniform1i(P1.u.far, far); gl.uniform3fv(P1.u.right, cam.right); gl.uniform3fv(P1.u.up, cam.up); gl.bindVertexArray(va1); gl.drawElements(gl.TRIANGLES, fine.length, gl.UNSIGNED_INT, 0); };
+  if (idPass) { // which digits show against the brain: digits don't hide each other here
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.disable(gl.BLEND); gl.colorMask(false, false, false, false); brain(false); gl.colorMask(true, true, true, true);
+    use(DIG); gl.uniform1f(DIG.u.dp, dpr); gl.uniform1i(DIG.u.idp, true); gl.uniform1i(DIG.u.flying, false); gl.uniform1i(DIG.u.fx, 0); gl.bindVertexArray(va3); gl.depthMask(false); gl.depthFunc(gl.LEQUAL); gl.drawElements(gl.POINTS, spotsOn.length, gl.UNSIGNED_INT, 0); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.bindVertexArray(null); return;
+  }
   if (flight) { // digits in the air: no brain, no coil
     use(DIG); const u = DIG.u; gl.uniform1f(u.dp, dpr); gl.uniform1f(u.heat, 0); gl.uniform1f(u.tm, performance.now() / 1000 % 3600); gl.uniform1i(u.idp, false); gl.uniform1i(u.flying, true); gl.uniform1i(u.fx, 0); gl.uniform1f(u.st, 0); gl.uniform1f(u.dim, 1);
     for (const k of ['ft', 'spread', 'ripple', 'floorY']) gl.uniform1f(u[k], flight[k]); for (const k of ['res', 'p0', 'p1', 'p2', 'mid', 'span']) gl.uniform2fv(u[k], flight[k]);
@@ -457,12 +461,12 @@ function draw() {
   gl.clearDepth(0); gl.clear(gl.DEPTH_BUFFER_BIT); layer(true, gl.GREATER); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT);
   if (!noCoil) { use(P2); gl.uniform2f(P2.u.slide, 1.6 * away, -1.25 * away); gl.bindVertexArray(va2); gl.drawElements(gl.TRIANGLES, ntri, gl.UNSIGNED_SHORT, 0); }
   layer(false, gl.LESS);
-  use(DIG); gl.uniform1f(DIG.u.dp, dpr); gl.uniform1f(DIG.u.heat, heat); gl.uniform1f(DIG.u.tm, calm ? 0 : performance.now() / 1000 % 3600); gl.uniform1i(DIG.u.idp, idPass); gl.uniform1i(DIG.u.flying, !!flight);
+  use(DIG); gl.uniform1f(DIG.u.dp, dpr); gl.uniform1f(DIG.u.heat, heat); gl.uniform1f(DIG.u.tm, calm ? 0 : performance.now() / 1000 % 3600); gl.uniform1i(DIG.u.idp, false); gl.uniform1i(DIG.u.flying, false);
   gl.uniform1i(DIG.u.fx, stim ? stim.mode : 0); gl.uniform1f(DIG.u.st, stim ? stim.st : 0); const lull = stim && stim.mode === 2 && stim.st >= 7, calmed = lull ? Math.min(1, Math.max(0, (stim.st - 9.3) / 2.7)) : 1;
   gl.uniform1f(DIG.u.dim, .3 + .7 * calmed); gl.uniform1f(DIG.u.heat, stim ? heat * (lull ? .2 + .8 * calmed : .22) : heat); // the resting field fades back so the activity stands out
   if (lull && stim.st < 9.3) gl.uniform1f(DIG.u.tm, stim.hold);
   if (stim && stim.mode === 1) { gl.uniform3fv(DIG.u.hot, stim.hot); gl.uniform3fv(DIG.u.far1, [-stim.hot[0], stim.hot[1], stim.hot[2]]); gl.uniform3fv(DIG.u.far2, [stim.hot[0] * .85, stim.hot[1] - 95, stim.hot[2] + 5]); } gl.bindVertexArray(va3);
-  if (idPass) gl.disable(gl.BLEND); else gl.enable(gl.BLEND); gl.depthFunc(gl.LEQUAL); gl.drawElements(gl.POINTS, spotsOn.length, gl.UNSIGNED_INT, 0); gl.depthFunc(gl.LESS);
+  gl.enable(gl.BLEND); gl.depthFunc(gl.LEQUAL); gl.drawElements(gl.POINTS, spotsOn.length, gl.UNSIGNED_INT, 0); gl.depthFunc(gl.LESS);
   gl.depthMask(false); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); use(SHELL); gl.uniform1f(SHELL.u.dpr, dpr); gl.uniform1f(SHELL.u.gap, 2.6); gl.bindVertexArray(shell.va); 
   gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(null);
 }
@@ -477,12 +481,14 @@ function swarm() {
   try { sessionStorage.setItem('zd-intro', '1'); } catch {}
   intro && intro.abort(); const me = intro = new AbortController(); heat = 0; away = 1;
   dir = goal.slice(); twist = twGoal = twistFor(goal); placeCoil(); // the coil starts in place, it doesn't turn in
-  noCoil = true; idPass = true; draw(); idPass = false; noCoil = false; // which digits can be seen in the finished picture
-  const W = cv.width, H = cv.height, ids = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, ids);
-  const r = cv.getBoundingClientRect(), k0 = W / r.width, seenIds = []; let mx = 0, my = 0, lo = 1e9, hi = -1e9;
+  draw(); // sizes the canvas
+  // which digits can be seen in the finished picture: drawn as numbered dots off screen, without smoothing, so no number gets blended into another
+  const W = cv.width, H = cv.height, ids = new Uint8Array(W * H * 4), fb = gl.createFramebuffer(), rbs = [gl.RGBA8, gl.DEPTH_COMPONENT24].map((f, i) => { const rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, f, W, H); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, i ? gl.DEPTH_ATTACHMENT : gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rb); return rb; });
+  idPass = true; draw(); idPass = false; gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, ids); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); rbs.forEach(rb => gl.deleteRenderbuffer(rb));
+  const hit = new Uint8Array(NV + 1); for (let q = 0; q < ids.length; q += 4) { const n = ids[q] + ids[q + 1] * 256 + ids[q + 2] * 65536; if (n <= NV) hit[n] = 1; }
+  const r = cv.getBoundingClientRect(), seenIds = []; let mx = 0, my = 0, lo = 1e9, hi = -1e9;
   for (const i of spotsOn) {
-    const [sx, sy] = screen([smoothPos[i * 3] + cam.f[0] * 2, smoothPos[i * 3 + 1] + cam.f[1] * 2, smoothPos[i * 3 + 2] + cam.f[2] * 2]), u = Math.floor(sx * k0), v = Math.floor(H - sy * k0);
-    if (u < 0 || v < 0 || u >= W || v >= H) continue; const q = (v * W + u) * 4; if (ids[q] + ids[q + 1] * 256 + ids[q + 2] * 65536 !== i + 1) continue;
+    if (!hit[i + 1]) continue; const [sx, sy] = screen([smoothPos[i * 3] + cam.f[0] * 2, smoothPos[i * 3 + 1] + cam.f[1] * 2, smoothPos[i * 3 + 2] + cam.f[2] * 2]);
     seenIds.push(i); mx += sx; my += sy; lo = Math.min(lo, sx); hi = Math.max(hi, sx);
   }
   if (!seenIds.length) { swarming = false; heat = 1; away = 0; cv.style.opacity = 1; draw(); return; }
