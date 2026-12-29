@@ -306,7 +306,7 @@ function ring(c, a, b, t, r, tilt, shade, fade, link) {
 
 /* coil state: direction from head center, twist, wing radius */
 // ECT placements, as directions on the unit sphere (x right, y front, z up)
-const MONTAGE = {rul: [[.84, .52, .14], [.24, .02, .97]], bt: [[.84, .52, .14], [-.84, .52, .14]], bf: [[.50, .82, .28], [-.50, .82, .28]]};
+const MONTAGE = {rul: [[.84, .52, .14], [.24, .02, .97]], bt: [[.85, .50, -.14], [-.85, .50, -.14]], bf: [[.50, .82, .28], [-.50, .82, .28]]};
 const els = [[0, 0, 1], [1, 0, 0]]; els.c = [];
 const SC = C.scalp, targets = { dlpfc: C.targets.dlpfc, motor: C.targets.motor, sma: C.targets.sma };
 const dirOf = p => V.norm(V.add(p, ctr, -1));
