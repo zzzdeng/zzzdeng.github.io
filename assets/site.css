@@ -280,3 +280,6 @@ dialog img{width:min(92vw,900px);max-height:92vh;object-fit:contain}
 #trace{position:absolute;left:1rem;top:.45rem;width:calc(100% - 2rem);height:calc(100% - .9rem);pointer-events:none;visibility:hidden}
 #stim.on #trace{visibility:visible}#stim.on b,#stim.on .halt{visibility:hidden}#stim.on .halt{display:none}#stim.on .go{display:block;visibility:hidden}
 @media (max-aspect-ratio:115/100){.tune>.pick{flex:0 0 10rem}.pick .seg{width:10rem}.tune>.stim{flex:1 1 0}#stim{width:100%;min-width:0;padding:0 .4rem;gap:.4rem}.tune::after{display:none}}
+
+.pick .seg{grid-template-columns:repeat(4,1fr);width:14rem}#stim{width:14rem}.pick .seg>button[data-k=e],.pick .seg>button[data-k=d]{border-radius:0}
+@media (max-aspect-ratio:115/100){.tune>.pick{flex:1 1 100%}.pick .seg{width:100%}.tune>.stim{flex:1 1 100%}#stim{width:100%}}

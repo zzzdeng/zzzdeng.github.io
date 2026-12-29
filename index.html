@@ -16,7 +16,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="images/butterfly.png">
 <link rel="preload" href="assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css?v=20261229">
+<link rel="stylesheet" href="assets/site.css?v=20261229d">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Zhi-De Deng","honorificSuffix":"PhD","url":"https://www.zzzdeng.net/","jobTitle":"Neuroengineer","sameAs":["https://www.linkedin.com/in/zhi-de-deng-36864219/","https://scholar.google.com/citations?user=XVOI8lgAAAAJ","https://orcid.org/0000-0001-8925-0871"]}</script>
 </head>
 <body>
@@ -36,7 +36,7 @@
     <img class="fallback" src="images/brain-still.jpg" alt="A brain drawn in zeros and ones under a figure-8 coil, red where the induced electric field is strongest" hidden>
     <div class="tune">
       <div class="stim"><button id="stim"><svg class="go" viewBox="0 0 34 18" aria-hidden="true"><path d="M1 14H4V3V14H8V3V14H12V3V14H16C18 14 18 7 21 7S23 17 26 17S28 12 30 14H33"/></svg><svg class="halt" viewBox="0 0 18 18" aria-hidden="true"><rect x="4" y="4" width="10" height="10" rx="1.5"/></svg><b>Stimulate</b><canvas id="trace" aria-hidden="true"></canvas></button></div>
-      <div class="pick"><div class="seg" role="group" aria-label="Stimulation type"><span class="tms"><button data-k="tms" aria-label="TMS, Figure-8 coil" aria-pressed="true" aria-haspopup="menu" aria-expanded="false"><span>TMS</span> <span aria-hidden="true">&#9662;</span></button><span id="coils" role="menu" hidden><button data-coil="8" role="menuitemradio" aria-checked="true">Figure-8</button><button data-coil="c" role="menuitemradio" aria-checked="false">Circular</button><button data-coil="b" role="menuitemradio" aria-checked="false">Butterfly</button></span></span><button data-k="e" aria-pressed="false">ECT</button></div></div>
+      <div class="pick"><div class="seg" role="group" aria-label="Stimulation type"><span class="tms"><button data-k="tms" aria-label="TMS, Figure-8 coil" aria-pressed="true" aria-haspopup="menu" aria-expanded="false"><span>TMS</span> <span aria-hidden="true">&#9662;</span></button><span id="coils" role="menu" hidden><button data-coil="8" role="menuitemradio" aria-checked="true">Figure-8</button><button data-coil="c" role="menuitemradio" aria-checked="false">Circular</button><button data-coil="b" role="menuitemradio" aria-checked="false">Butterfly</button></span></span><button data-k="e" aria-pressed="false">ECT</button><button data-k="d" aria-pressed="false">DBS</button><button data-k="u" aria-label="Focused ultrasound" aria-pressed="false">FUS</button></div></div>
       
       <label class="slider">Coil size<input id="size" type="range" min="15" max="70" step="1" value="35"></label>
     </div>
@@ -575,6 +575,6 @@
 
 <dialog id="box" aria-label="Enlarged figure"><button class="close">Close</button><img alt=""></dialog>
 <script src="assets/cortex.js" defer></script>
-<script src="assets/site.js?v=20261229c" defer></script>
+<script src="assets/site.js?v=20261229d" defer></script>
 </body>
 </html>
