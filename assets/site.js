@@ -153,7 +153,17 @@ form.addEventListener('submit', e => { // Formspree takes it from here: its page
 let kind = '8', size = 35, R = 35, onCoil = () => {};
 const slider = $('#size');
 slider.oninput = () => { size = +slider.value; onCoil(); };
-$$('[data-k]').forEach(b => b.onclick = () => { kind = b.dataset.k; slider.max = kind === 'c' ? 90 : 70; size = +slider.value; $$('[data-k]').forEach(x => x.setAttribute('aria-pressed', x === b)); onCoil(); });
+let onMontage = () => {}, onTms = () => {};
+const LABEL = {tms: 'Zhi’s own cortex, from an MRI, drawn in zeros and ones, under a magnetic stimulation coil. Red shows where the induced electric field is strongest. Drag the coil to move it.',
+  e: 'Zhi’s own cortex, from an MRI, drawn in zeros and ones, with two electroconvulsive therapy electrodes. Red shows where the electric field is strongest. Drag an electrode to move it.'};
+const tmsBtn = $('[data-k="tms"]'), coilMenu = $('#coils'); let coil = '8';
+const choose = mode => { const was = kind, e = mode === 'e'; $('#brain').setAttribute('aria-label', LABEL[e ? 'e' : 'tms']); kind = e ? 'e' : coil; slider.max = e ? 55 : 70; slider.parentNode.firstChild.textContent = e ? 'Electrode size' : 'Coil size';
+  if (e && was !== 'e') onMontage('bt'); if (!e && was === 'e') onTms(); size = +slider.value; $$('[data-k]').forEach(x => x.setAttribute('aria-pressed', x.dataset.k === mode)); onCoil(); };
+const showMenu = on => { coilMenu.hidden = !on; tmsBtn.setAttribute('aria-expanded', on); };
+tmsBtn.onclick = () => { if (kind === 'e') choose('tms'); showMenu(coilMenu.hidden); };
+$('[data-k="e"]').onclick = () => { showMenu(false); choose('e'); };
+$$('[data-coil]').forEach(b => b.onclick = () => { coil = b.dataset.coil; $$('[data-coil]').forEach(x => x.setAttribute('aria-checked', x === b)); tmsBtn.setAttribute('aria-label', 'TMS, ' + b.textContent + ' coil'); showMenu(false); tmsBtn.focus({preventScroll: true}); choose('tms'); });
+addEventListener('pointerdown', e => { if (!e.target.closest('.tms')) showMenu(false); }); addEventListener('keydown', e => { if (e.key === 'Escape') showMenu(false); });
 
 /* ---------- brain ---------- */
 const cv = $('#brain'), gl = cv.getContext('webgl2', {antialias: true, alpha: false});
@@ -176,6 +186,18 @@ for (let i = 0; i < fine.length; i += 3) {
 }
 for (let i = 0; i < NV * 3; i += 3) { const l = Math.hypot(nor[i], nor[i + 1], nor[i + 2]) || 1; nor[i] /= l; nor[i + 1] /= l; nor[i + 2] /= l; }
 
+const NL = 48, CN = new Float32Array(NL), setDisc = al => { // coefficient of r^n P_n inside the brain for unit current through a disc on the scalp
+  const a = [.86, .88, .94], sg = [.33, 1.79, .0083, .43], x = Math.cos(al), P = [1, x];
+  for (let n = 1; n < NL + 1; n++) P[n + 1] = ((2 * n + 1) * x * P[n] - n * P[n - 1]) / (n + 1);
+  for (let n = 1; n < NL; n++) { let A = 1, B = 0; for (let j = 0; j < 3; j++) { const r = a[j], v = A * r ** n + B * r ** -(n + 1), f = sg[j] * (n * A * r ** (n - 1) - (n + 1) * B * r ** -(n + 2)) / sg[j + 1];
+      const A2 = ((n + 1) * v / r + f) / ((2 * n + 1) * r ** (n - 1)); B = (v - A2 * r ** n) * r ** (n + 1); A = A2; }
+    CN[n] = (2 * n + 1) / (4 * Math.PI * sg[3] * (n * A - (n + 1) * B)) * (P[n - 1] - P[n + 1]) / ((2 * n + 1) * (1 - x)); } };
+const ECT = `
+uniform bool ect;uniform vec3 el0,el1,sc;uniform float cn[${NL}];
+vec3 pad(vec3 q,vec3 e){float r=min(length(q),.84),mu=dot(normalize(q),e),a=1.,b=mu,da=0.,db=1.,rn=1.,er=0.,et=0.;
+ for(int n=1;n<${NL};n++){er+=cn[n]*float(n)*rn*b;et+=cn[n]*rn*db;rn*=r;float k=float(n),c=((2.*k+1.)*mu*b-k*a)/(k+1.),dc=da+(2.*k+1.)*b;a=b;b=c;da=db;db=dc;}
+ vec3 d=normalize(q);return er*d+et*(e-mu*d);}
+vec3 ectField(vec3 p){vec3 q=p/sc;return pad(q,el0)-pad(q,el1);}`;
 const M = 96, FIELD = `
 vec3 field(vec3 p){vec3 e=vec3(0.);for(int i=0;i<${M};i++){vec3 r=dip[i].xyz;float w=dip[i].w;if(w==0.)continue;
  vec3 a=r-p;float A=length(a),L=length(r),ar=dot(a,r),F=A*(L*A+L*L-dot(p,r));
@@ -185,16 +207,12 @@ const prog = (v, f) => { const p = gl.createProgram(); [[gl.VERTEX_SHADER, v], [
 // the glass brain: "far" draws the inside of the far wall, otherwise the near surface
 const P1 = prog(`layout(location=0)in vec3 P;layout(location=2)in float O;layout(location=3)in vec4 F;layout(location=4)in vec3 S;uniform mat4 vp;uniform float peak;invariant gl_Position;out vec3 n;out float o;out float t;
 void main(){gl_Position=vp*vec4(P,1.);n=S;o=O;t=length(F.xyz)/peak;}`,
-`in vec3 n;in float o;in float t;uniform vec3 eye,lamp,right,up;uniform bool far;out vec4 c;const vec3 INK=vec3(.1098);
+`in vec3 n;in float o;in float t;uniform vec3 eye,lamp,right,up;uniform bool far;uniform float dp,tm,heat;out vec4 c;const vec3 INK=vec3(.1098);
+float hh(vec2 v){return fract(sin(dot(v,vec2(12.9898,78.233)))*43758.5453);}
 void main(){vec3 N=normalize(n);float x=clamp(t,0.,1.),cav=smoothstep(.10,.85,o);
- if(far){
-  float g=abs(dot(N,eye)),e=pow(1.-g,1.8)*smoothstep(.0,.35,g),d=max(dot(-N,lamp),0.);vec3 k=vec3(.105)+vec3(.60,.62,.66)*e*.85*mix(.5,1.,cav)+vec3(.10)*d*cav;
-  c=vec4(mix(INK,mix(k,vec3(.20,.03,.04)+vec3(.8,.12,.15)*e*.6,smoothstep(.22,.62,x)),smoothstep(0.,.2,g)),1.);return;}
- float f=max(dot(N,eye),0.),rim=1.-f,l=max(dot(N,lamp),0.);
-  float in_=smoothstep(.02,.36,f),e=pow(rim,2.3)*in_*1.75,e2=0.,q=smoothstep(.22,.62,x),s=pow(max(dot(N,normalize(lamp+eye)),0.),70.),s2=pow(max(dot(N,normalize(up*.9-right*.8+eye*.55)),0.),24.);
-  vec3 k=(vec3(.128)+vec3(.105,.108,.115)*l)*mix(.60,1.,cav)+vec3(.90,.92,.96)*(e*1.10+e2*.60)*mix(.60,1.,cav)+vec3(1.)*(s*.60+s2*.22)*cav;
-  k=mix(k,vec3(.15,.025,.032)+vec3(.05,.006,.008)*l+vec3(.95,.16,.19)*(e*.42+e2*.4)*mix(.5,1.,cav)+vec3(1.,.8,.8)*(s*.22+s2*.05)*cav,q);k=mix(INK*1.25,k,smoothstep(-.02,.20,f));c=vec4(k,mix(mix(.50,.90,smoothstep(.15,.75,rim)),.82,q*.7));}`);
-const P2 = prog(`layout(location=0)in vec3 P;layout(location=1)in vec3 Q;layout(location=2)in vec2 S;uniform mat4 vp;out vec3 n;out vec2 s;void main(){n=Q;s=S;gl_Position=vp*vec4(P,1.);}`,
+ if(far){c=vec4(INK,1.);return;}
+ c=vec4(INK,1.);}`);
+const P2 = prog(`layout(location=0)in vec3 P;layout(location=1)in vec3 Q;layout(location=2)in vec2 S;uniform mat4 vp;uniform vec2 slide;out vec3 n;out vec2 s;void main(){n=Q;s=S;gl_Position=vp*vec4(P,1.);gl_Position.xy+=slide*gl_Position.w;}`,
 `in vec3 n;in vec2 s;uniform vec3 eye,lamp;out vec4 c;void main(){vec3 N=normalize(n);float l=dot(N,lamp)*.5+.5,h=max(dot(N,normalize(lamp+eye)),0.),r=pow(1.-max(dot(N,eye),0.),3.);
  vec3 k=s.x>1.5?mix(vec3(.35,.02,.03),vec3(1.,.20,.22),l*1.05)+pow(h,40.)*.3:mix(vec3(.30),vec3(.90),l*1.05)*s.x+pow(h,s.x<.5?24.:50.)*mix(.16,.4,s.x)+r*.10*(1.-s.x);c=vec4(mix(vec3(.1098),k,s.y),1.);}`);
 
@@ -202,21 +220,56 @@ const buf = (loc, d, n, t = gl.FLOAT, nz = false) => { const b = gl.createBuffer
 const ib = d => { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, d, gl.STATIC_DRAW); };
 // the field is solved once per coil move, on the graphics card, and kept as a value on every vertex; turning the brain costs nothing extra
 let fresh = false;
-const SOLVE = (() => { const p = gl.createProgram(); [[gl.VERTEX_SHADER, `layout(location=0)in vec3 P;uniform vec4 dip[${M}];uniform vec3 axis;out vec4 E;${FIELD}
+const SOLVE = (() => { const p = gl.createProgram(); [[gl.VERTEX_SHADER, `layout(location=0)in vec3 P;uniform vec4 dip[${M}];uniform vec3 axis;out vec4 E;${FIELD}${ECT}
 // stream function of the induced field: E = p x grad(psi), so the field lines on each sphere are its contours, and they crowd where the field is strong
 float stream(vec3 p){float q=dot(p,p),s=0.;for(int i=0;i<${M};i++){vec3 r=dip[i].xyz;float w=dip[i].w;if(w==0.)continue;vec3 a=r-p;float A=length(a),L=length(r),B=A+L;s-=w*2.*dot(axis,a/A+r/L)/(B*B-q);}return s;}
-void main(){E=vec4(field(P),stream(P));}`], [gl.FRAGMENT_SHADER, 'out vec4 c;void main(){c=vec4(0.);}']].forEach(([t, s]) => { const o = gl.createShader(t); gl.shaderSource(o, '#version 300 es\nprecision highp float;\n' + s); gl.compileShader(o); gl.attachShader(p, o); }); gl.transformFeedbackVaryings(p, ['E'], gl.SEPARATE_ATTRIBS); gl.linkProgram(p); return {p, dip: gl.getUniformLocation(p, 'dip'), axis: gl.getUniformLocation(p, 'axis')}; })();
+void main(){E=ect?vec4(ectField(P),0.):vec4(field(P),stream(P));}`], [gl.FRAGMENT_SHADER, 'out vec4 c;void main(){c=vec4(0.);}']].forEach(([t, s]) => { const o = gl.createShader(t); gl.shaderSource(o, '#version 300 es\nprecision highp float;\n' + s); gl.compileShader(o); gl.attachShader(p, o); }); gl.transformFeedbackVaryings(p, ['E'], gl.SEPARATE_ATTRIBS); gl.linkProgram(p); const L = n => gl.getUniformLocation(p, n); return {p, dip: L('dip'), axis: L('axis'), ect: L('ect'), el0: L('el0'), el1: L('el1'), sc: L('sc'), cn: L('cn')}; })();
 const store = (P, n) => { const e = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, e); gl.bufferData(gl.ARRAY_BUFFER, n * 16, gl.DYNAMIC_COPY); const va = gl.createVertexArray(); gl.bindVertexArray(va); buf(0, P, 3); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null); return {e, va, n}; };
 const onBrain = store(pos, NV), tf = gl.createTransformFeedback(); let onShell = null;
-function solve() { if (fresh) return; fresh = true; gl.useProgram(SOLVE.p); gl.uniform4fv(SOLVE.dip, dips); gl.uniform3fv(SOLVE.axis, axis); gl.enable(gl.RASTERIZER_DISCARD); gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, tf);
+function solve() { if (fresh) return; fresh = true; gl.useProgram(SOLVE.p); gl.uniform4fv(SOLVE.dip, dips); gl.uniform3fv(SOLVE.axis, axis); gl.uniform1i(SOLVE.ect, kind === 'e'); gl.uniform3fv(SOLVE.el0, els[0]); gl.uniform3fv(SOLVE.el1, els[1]); gl.uniform3fv(SOLVE.sc, SC); gl.uniform1fv(SOLVE.cn, CN); gl.enable(gl.RASTERIZER_DISCARD); gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, tf);
   for (const {e, va, n} of [onBrain, onShell]) { gl.bindVertexArray(va); gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, e); gl.beginTransformFeedback(gl.POINTS); gl.drawArrays(gl.POINTS, 0, n); gl.endTransformFeedback(); }
   gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null); gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null); gl.disable(gl.RASTERIZER_DISCARD); gl.bindVertexArray(null); }
 // the glass gets a gently smoothed copy of the surface: small bumps go, the folds and the overall size stay (Taubin smoothing)
 const smoothPos = (() => { let a = Float32Array.from(pos); for (let r = 0; r < 16; r++) { const b = new Float32Array(NV * 3), w = new Float32Array(NV); for (let i = 0; i < fine.length; i += 3) { const p = fine[i], q = fine[i + 1], s = fine[i + 2]; for (let k = 0; k < 3; k++) { const x = a[p * 3 + k], y = a[q * 3 + k], z = a[s * 3 + k]; b[p * 3 + k] += y + z; b[q * 3 + k] += x + z; b[s * 3 + k] += x + y; } w[p] += 2; w[q] += 2; w[s] += 2; } const m = r % 2 ? -.53 : .5; for (let i = 0; i < NV; i++) for (let k = 0; k < 3; k++) b[i * 3 + k] = a[i * 3 + k] + m * (b[i * 3 + k] / w[i] - a[i * 3 + k]); a = b; } return a; })();
 // softened normals, so the glass shows the big folds and not every wrinkle
-const calmN = (() => { let a = nor; for (let r = 0; r < 7; r++) { const b = new Float32Array(NV * 3); for (let i = 0; i < fine.length; i += 3) { const p = fine[i] * 3, q = fine[i + 1] * 3, s = fine[i + 2] * 3; for (let k = 0; k < 3; k++) { const m = a[p + k] + a[q + k] + a[s + k]; b[p + k] += m; b[q + k] += m; b[s + k] += m; } } for (let i = 0; i < NV * 3; i += 3) { const l = Math.hypot(b[i], b[i + 1], b[i + 2]) || 1; b[i] /= l; b[i + 1] /= l; b[i + 2] /= l; } a = b; } return a; })();
+const calmN = nor, calmN0 = (() => { let a = nor; for (let r = 0; r < 7; r++) { const b = new Float32Array(NV * 3); for (let i = 0; i < fine.length; i += 3) { const p = fine[i] * 3, q = fine[i + 1] * 3, s = fine[i + 2] * 3; for (let k = 0; k < 3; k++) { const m = a[p + k] + a[q + k] + a[s + k]; b[p + k] += m; b[q + k] += m; b[s + k] += m; } } for (let i = 0; i < NV * 3; i += 3) { const l = Math.hypot(b[i], b[i + 1], b[i + 2]) || 1; b[i] /= l; b[i + 1] /= l; b[i + 2] /= l; } a = b; } return a; })();
 const attach = (div, e = onBrain.e) => { gl.bindBuffer(gl.ARRAY_BUFFER, e); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(3, div); if (!div && e === onBrain.e) buf(4, calmN, 3); };
 const va1 = gl.createVertexArray(); gl.bindVertexArray(va1); buf(0, smoothPos, 3); buf(2, ao, 1, gl.UNSIGNED_BYTE, true); attach(0); ib(fine);
+// the digits live on the cortex: fixed spots, evenly spaced, that turn with the brain
+const spotsOn = (() => { const D = 1.45, g = new Map(), out = [], key = (a, b, c) => (a + 100) * 40000 + (b + 100) * 200 + c + 100;
+  const order = Array.from({length: NV}, (_, i) => i); for (let i = NV - 1, z = 7; i > 0; i--) { z = (z * 48271) % 2147483647; const j = z % (i + 1), t = order[i]; order[i] = order[j]; order[j] = t; }
+  for (const i of order) { const x = smoothPos[i * 3], y = smoothPos[i * 3 + 1], w = smoothPos[i * 3 + 2], a = Math.floor(x / D), b = Math.floor(y / D), c = Math.floor(w / D); let free = true;
+    for (let da = -1; da < 2 && free; da++) for (let db = -1; db < 2 && free; db++) for (let dc = -1; dc < 2 && free; dc++) for (const j of g.get(key(a + da, b + db, c + dc)) || []) if ((smoothPos[j * 3] - x) ** 2 + (smoothPos[j * 3 + 1] - y) ** 2 + (smoothPos[j * 3 + 2] - w) ** 2 < D * D) { free = false; break; }
+    if (free) { const k = key(a, b, c); g.has(k) ? g.get(k).push(i) : g.set(k, [i]); out.push(i); } }
+  return Uint32Array.from(out); })();
+const va3 = gl.createVertexArray(); gl.bindVertexArray(va3); buf(0, smoothPos, 3); buf(2, ao, 1, gl.UNSIGNED_BYTE, true); attach(0); ib(spotsOn);
+const DIG = prog(`layout(location=0)in vec3 P;layout(location=2)in float O;layout(location=3)in vec4 F;layout(location=4)in vec3 S;uniform mat4 vp;uniform vec3 eye,lamp;uniform float peak,dp,tm,heat,st,dim;uniform int fx;uniform vec3 hot,far1,far2;uniform bool idp,flying;uniform float ft,spread,ripple,floorY;uniform vec2 res,p0,p1,p2,mid,span;
+flat out float al;
+out vec3 col;flat out float bit;flat out vec3 idc;float hh(float v){return fract(sin(v*12.9898)*43758.5453);}
+void main(){gl_Position=vp*vec4(P+eye*2.,1.);vec3 N=normalize(S);float f=dot(N,eye),x=clamp(length(F.xyz)/peak,0.,1.),cav=smoothstep(.10,.85,O),fc=max(f,0.),rim=1.-fc,l=max(dot(N,lamp),0.);
+ float q=smoothstep(.15,.52,x*heat),lum=clamp(pow(cav,2.4)*(.06+1.35*l*l)*(.45+.55*fc)+.30*rim*rim*cav*cav,0.,1.);
+ col=mix(mix(vec3(.17),vec3(1.),lum),mix(vec3(.36,.07,.09),vec3(1.,.33,.36),min(1.,lum*1.3+.5)),q)*smoothstep(-.05,.2,f)+vec3(.1098)*(1.-smoothstep(-.05,.2,f));
+ float act=0.;
+ if(fx==1){for(int k=0;k<7;k++){float a=st-.2-.7*float(k);if(a<0.)continue;float d=distance(P,hot),w=(d-a*120.)/13.,b=a-.35,d1=distance(P,far1)/20.,d2=distance(P,far2)/20.;
+   act+=exp(-d*d/600.)*exp(-a/.22)+.8*exp(-w*w)*exp(-a/.75);if(b>0.)act+=(exp(-d1*d1)+exp(-d2*d2))*smoothstep(0.,.12,b)*exp(-b/.28);}}
+ if(fx==2){if(st<1.2)act=x*(.55+.35*sin(st*15.));else if(st<7.){float w=sin(distance(P,vec3(60.,40.,0.))*.085-st*11.)+sin(distance(P,vec3(-50.,-60.,30.))*.07-st*8.5);act=smoothstep(1.2,3.6,st)*smoothstep(-.1,1.5,w)*(1.-smoothstep(6.6,7.,st)*.3);}}
+ act=clamp(act,0.,1.)*smoothstep(-.05,.2,f);
+ col=mix(col*dim,vec3(1.,.42,.44)*(.85+.15*lum),act);
+ float id=float(gl_VertexID);al=1.;
+ if(flying){vec2 to=(gl_Position.xy/gl_Position.w*vec2(.5,-.5)+.5)*res,o=to-mid;float r1=hh(mod(id,991.)*.37+.11),r2=hh(mod(id,881.)*.53+.7),r3=hh(mod(id,769.)*.91+.3);
+  float k=clamp((ft-900.*clamp((to.x-span.x)/(span.y-span.x),0.,1.)-260.*r1)/2600.,0.,1.),e=k<.5?2.*k*k:1.-pow(2.-2.*k,2.)/2.,u=1.-e,open=.46+.54*e*e*e,loose=u*u*(3.-2.*u),wave=sin(3.14159*e)*sqrt(u),a=r2*6.283,m=75.*sqrt(-log(1.-r3*.97));
+  vec2 q=u*u*u*p0+3.*u*u*e*p1+3.*u*e*e*p2+e*e*e*mid+o*open+vec2(cos(a),sin(a))*m*spread*loose+wave*ripple*vec2(sin(o.y*.016+e*7.),.78*sin(o.x*.012+e*8.));
+  al=min(1.,k*6.)*(floorY>0.?clamp((floorY-q.y)/24.,0.,1.):1.);gl_Position.xy=(q/res-.5)*vec2(2.,-2.)*gl_Position.w;}
+ float h1=hh(mod(id,997.)*.731),rate=act>.35?7.:x*heat>.25+.3*hh(mod(id,613.))?4.5:.55;
+ bit=step(.5,hh(mod(id,4093.)*.0917+floor(tm*rate+h1*9.)*.417));
+ int n=gl_VertexID+1;idc=vec3(n&255,(n>>8)&255,(n>>16)&255)/255.;
+ gl_PointSize=idp?2.:8.*dp;if(f<-.05)gl_Position=vec4(2.,2.,2.,1.);}`,
+`in vec3 col;flat in float al;flat in float bit;flat in vec3 idc;uniform bool idp;out vec4 c;
+void main(){if(idp){c=vec4(idc,1.);return;}vec2 p=(gl_PointCoord-.5)*vec2(10.56,-10.56);
+ float d0=abs(length(p/vec2(1.85,3.05))-1.)*1.85-.66;
+ vec2 pa=p-vec2(0.,-3.05);float d1=length(pa-vec2(0.,clamp(pa.y,0.,6.1)))-.7;
+ vec2 ba=vec2(-1.4,-1.35),fa=p-vec2(0.,3.05);d1=min(d1,length(fa-ba*clamp(dot(fa,ba)/dot(ba,ba),0.,1.))-.66);
+ float ink=1.-smoothstep(-.44,.44,bit>.5?d1:d0);if(ink<.05)discard;c=vec4(col,ink*al);}`);
 // field lines: contours of the stream function on a smooth shell wrapped just outside the brain, so every line is one unbroken loop
 const SHELL = prog(`layout(location=0)in vec3 P;layout(location=1)in vec3 Q;layout(location=3)in vec4 F;uniform mat4 vp;uniform float peak;out vec3 n;out float v;out float t;void main(){gl_Position=vp*vec4(P,1.);n=Q;v=F.w*75./peak;t=length(F.xyz)/peak;}`,
 `in vec3 n;in float v;in float t;uniform vec3 eye;uniform float dpr,gap;out vec4 c;void main(){float x=clamp(t,0.,1.),s=v/gap,w=fwidth(s),d=abs(fract(s)-.5)/w/dpr;
@@ -252,9 +305,14 @@ function ring(c, a, b, t, r, tilt, shade, fade, link) {
 }
 
 /* coil state: direction from head center, twist, wing radius */
+// ECT placements, as directions on the unit sphere (x right, y front, z up)
+const MONTAGE = {rul: [[.84, .52, .14], [.24, .02, .97]], bt: [[.84, .52, .14], [-.84, .52, .14]], bf: [[.50, .82, .28], [-.50, .82, .28]]};
+const els = [[0, 0, 1], [1, 0, 0]]; els.c = [];
 const SC = C.scalp, targets = { dlpfc: C.targets.dlpfc, motor: C.targets.motor, sma: C.targets.sma };
 const dirOf = p => V.norm(V.add(p, ctr, -1));
-let dir = calm ? dirOf(targets.dlpfc) : V.norm([-.1, -.35, 1]), goal = dirOf(targets.dlpfc), twist = 0, twGoal = 0;
+const setMontage = m => MONTAGE[m].forEach((e, i) => els[i].splice(0, 3, ...V.norm(e)));
+setMontage('bt');
+let dir = dirOf(targets.dlpfc), goal = dirOf(targets.dlpfc), twist = 0, twGoal = 0;
 let yaw = 2.05, pitch = .42, yawG = yaw, pitchG = pitch, dirty = true, seen = true, peak = 1;
 const dips = new Float32Array(M * 4); let axis = [0, 0, 1], frame;
 
@@ -269,7 +327,45 @@ const twistFor = d => Math.PI / 4 * Math.max(-1, Math.min(1, d[0] / .3));
 const GRIP = [[0, 13, 2.7, 3.1, 1, 6], [13, 13, 3.1, 7.4, 1, 1], [13, 17, 7.4, 7.6, 1, 2], [17, 17, 7.6, 6.7, 1, 1], [17, 19.5, 6.7, 6.7, 2, 2], [19.5, 19.5, 6.7, 6.2, .2, 1], [19.5, 44, 6.2, 7.5, .2, 8], [44, 70, 7.5, 6.3, .2, 8], [70, 88, 6.3, 7.4, .2, 6], [88, 91, 7.4, 6.2, .2, 3], [91, 91, 6.2, 3.9, .2, 1],
   [91, 94, 3.9, 3.8, .3, 1], [94, 94, 3.8, 3, .3, 1], [94, 95.5, 3, 3, .3, 1], [95.5, 95.5, 3, 3.6, .3, 1], [95.5, 98.5, 3.6, 3.4, .3, 1], [98.5, 98.5, 3.4, 2.8, .3, 1], [98.5, 100, 2.8, 2.8, .3, 1], [100, 100, 2.8, 3.2, .3, 1], [100, 103, 3.2, 3, .3, 1], [103, 103, 3, 2.1, .3, 1], [103, 330, 2.1, 2.1, .34, 46]];
 const grip = []; // points along the handle and the start of the cable, for grabbing
+function uploadTube() {
+  gl.bindVertexArray(va2);
+  for (const [b, d, k] of [[bp, cp, 3], [bn, cn, 3], [bs, cs, 2]]) { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d.subarray(0, nvert * k)); }
+  if (tris) { topo = kind; ntri = tris.length; gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(tris), gl.STATIC_DRAW); }
+  gl.bindVertexArray(null);
+}
+function keepApart(i, min) { // slide electrode i away from the other until there is a gap between them
+  const u = els[i], w = els[1 - i], far = () => Math.hypot(...u.map((x, k) => (x - w[k]) * SC[k])) >= min;
+  for (let n = 0; n < 200 && !far(); n++) { let d = V.add(u, w, -1); if (Math.hypot(...d) < 1e-3) d = [0, -1, 0]; const v = V.norm(V.add(u, V.norm(d), .03)); if (v[2] < -.12) v[2] = -.12; u.splice(0, 3, ...V.norm(v)); }
+}
+function placeElectrodes() {
+  const re = R * .62; keepApart(els.moved || 0, 2 * re + 9); setDisc(re / 90); fresh = false; nvert = 0; tris = topo === kind ? null : []; grip.length = 0;
+  const E = p => { const q = [p[0] / SC[0], p[1] / SC[1], p[2] / SC[2]], L = Math.hypot(...q), r = Math.min(L, .84), d = q.map(x => x / L), out = [0, 0, 0];
+    els.forEach((e, j) => { const mu = V.dot(d, e); let a = 1, b = mu, da = 0, db = 1, rn = 1, er = 0, et = 0; for (let n = 1; n < NL; n++) { er += CN[n] * n * rn * b; et += CN[n] * rn * db; rn *= r; const c = ((2 * n + 1) * mu * b - n * a) / (n + 1), dc = da + (2 * n + 1) * b; a = b; b = c; da = db; db = dc; }
+      for (let k = 0; k < 3; k++) out[k] += (j ? -1 : 1) * (er * d[k] + et * (e[k] - mu * d[k])); });
+    return Math.hypot(...out); };
+  const all = []; for (let i = 0; i < N; i += 5) all.push(E([pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]])); all.sort((a, b) => a - b); peak = all[Math.floor(all.length * .99)] * 2.3;
+  els.forEach((e, j) => {
+    const sp = e.map((x, k) => x * SC[k]), n = V.norm(e.map((x, k) => x / SC[k])), o = V.add(sp, n, 6); els.c[j] = o;
+    const a = V.norm(V.cross(Math.abs(n[2]) > .9 ? [1, 0, 0] : [0, 0, 1], n)), b = V.cross(n, a);
+    const torus = (r0, rt, h, lift, shade) => { for (let i = 0; i <= 72; i++) { const t = i / 36 * Math.PI, nx = V.add(a.map(x => x * Math.cos(t)), b, Math.sin(t)); ring(V.add(V.add(o, nx, r0), n, lift), nx, n.map(x => x * h), n, rt, 0, shade, 1, i > 0); } };
+    torus(re * .5, re * .5, 3.2 / (re * .5), 0, .88); // the plate
+    torus(re, 1.5, 1, 0, 2); // red rim on both: the pulses alternate, so neither side is marked
+    // stem and lead: straight out from the plate, then hanging away and fading
+    const lr = Math.abs(n[0]) > .12 ? Math.sign(n[0]) : j ? -1 : 1, out = V.norm([n[0] + lr, n[1] * .35, 0]); // leads fall to the sides, clear of the face
+    const p0 = V.add(o, n, 2), p1 = V.add(o, n, 45), p2 = V.add(V.add(V.add(o, n, 30), out, 60), [0, 0, -50], 1), p3 = V.add(V.add(o, out, 95), [0, -20, -230], 1);
+    const bez = t => [0, 1, 2].map(k => (1 - t) ** 3 * p0[k] + 3 * (1 - t) ** 2 * t * p1[k] + 3 * (1 - t) * t * t * p2[k] + t ** 3 * p3[k]);
+    const clear = (q, i) => { const gap = 6 + 20 * Math.min(1, i / 8), l = Math.hypot(...q.map((x, k) => x / (SC[k] + gap))); return l < 1 ? q.map(x => x / l) : q; };
+    let lead = Array.from({length: 61}, (_, i) => clear(bez(i / 60), i));
+    for (let r = 0; r < 6; r++) lead = lead.map((q, i) => i < 2 || i > 59 ? q : clear(q.map((x, k) => (lead[i - 1][k] + 2 * x + lead[i + 1][k]) / 4), i));
+    const bz = t => { const x = t * 60, i = Math.min(59, Math.floor(x)), f = x - i; return lead[i].map((v, k) => v + (lead[i + 1][k] - v) * f); };
+    let side = a; for (let i = 0; i <= 60; i++) { const t = i / 60, c = bz(t), d = V.norm(V.add(bz(Math.min(1, t + .01)), bz(Math.max(0, t - .01)), -1)), s2 = V.norm(V.cross(d, side)); side = V.cross(s2, d);
+      ring(c, side, s2, d, i < 4 ? 5.5 : 2.2, 0, i < 4 ? .7 : .34, t < .6 ? 1 : 1 - (t - .6) / .4, i > 0); }
+  });
+  frame = {o: els.c[0], u: [1, 0, 0], v: [0, 1, 0]};
+  uploadTube();
+}
 function placeCoil() {
+  if (kind === 'e') return placeElectrodes();
   const k = 1 / Math.hypot(dir[0] / SC[0], dir[1] / SC[1], dir[2] / SC[2]), sp = dir.map(x => x * k);
   axis = V.norm([sp[0] / SC[0] ** 2, sp[1] / SC[1] ** 2, sp[2] / SC[2] ** 2]);
   const o = V.add(sp, axis, 7), fwd = V.norm(V.add([0, 1, 0], axis, -axis[1])), side = V.cross(fwd, axis);
@@ -298,10 +394,7 @@ function placeCoil() {
     if (s <= 175) grip.push([c, r * K]);
     ring(c, a, b, t, r * K, tilt, sh, Math.max(0, Math.min(1, (235 - s) / 120)), i > 0);
   }
-  gl.bindVertexArray(va2);
-  for (const [b, d, k] of [[bp, cp, 3], [bn, cn, 3], [bs, cs, 2]]) { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d.subarray(0, nvert * k)); }
-  if (tris) { topo = kind; ntri = tris.length; gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(tris), gl.STATIC_DRAW); }
-  gl.bindVertexArray(null);
+  uploadTube();
 }
 function E(x, y, z, n) { // same formula as the shader, used to find the peak
   let ex = 0, ey = 0, ez = 0; const [mx, my, mz] = axis, cx = y * mz - z * my, cy = z * mx - x * mz, cz = x * my - y * mx, pm = x * mx + y * my + z * mz;
@@ -351,16 +444,101 @@ function draw() {
   camera(); placeSpots(); gl.viewport(0, 0, W, H); gl.clearColor(.1098, .1098, .1098, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
   const lamp = V.norm(V.add(V.add(cam.f.map(x => x * .75), cam.up, .8), cam.right, -.45));
   const use = P => { gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.vp, false, cam.m); gl.uniform3fv(P.u.eye, cam.f); if (P.u.lamp) gl.uniform3fv(P.u.lamp, lamp); if (P.u.peak) gl.uniform1f(P.u.peak, peak); };
-  const brain = far => { use(P1); gl.uniform1i(P1.u.far, far); gl.uniform3fv(P1.u.right, cam.right); gl.uniform3fv(P1.u.up, cam.up); gl.bindVertexArray(va1); gl.drawElements(gl.TRIANGLES, fine.length, gl.UNSIGNED_INT, 0); };
+  const brain = far => { use(P1); gl.uniform1f(P1.u.dp, dpr); gl.uniform1f(P1.u.heat, heat); gl.uniform1f(P1.u.tm, calm ? 0 : performance.now() / 1000 % 3600); gl.uniform1i(P1.u.far, far); gl.uniform3fv(P1.u.right, cam.right); gl.uniform3fv(P1.u.up, cam.up); gl.bindVertexArray(va1); gl.drawElements(gl.TRIANGLES, fine.length, gl.UNSIGNED_INT, 0); };
+  if (flight) { // digits in the air: no brain, no coil
+    use(DIG); const u = DIG.u; gl.uniform1f(u.dp, dpr); gl.uniform1f(u.heat, 0); gl.uniform1f(u.tm, performance.now() / 1000 % 3600); gl.uniform1i(u.idp, false); gl.uniform1i(u.flying, true); gl.uniform1i(u.fx, 0); gl.uniform1f(u.st, 0); gl.uniform1f(u.dim, 1);
+    for (const k of ['ft', 'spread', 'ripple', 'floorY']) gl.uniform1f(u[k], flight[k]); for (const k of ['res', 'p0', 'p1', 'p2', 'mid', 'span']) gl.uniform2fv(u[k], flight[k]);
+    gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(va3); const own = gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, flight.ib); gl.drawElements(gl.POINTS, flight.n, gl.UNSIGNED_INT, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, own); gl.bindVertexArray(null); gl.disable(gl.BLEND); return;
+  }
   // two passes each: the first finds which surface is outermost at every pixel, the second colors only that one
   const layer = (far, cmp) => { gl.depthFunc(cmp); gl.colorMask(false, false, false, false); brain(far); gl.colorMask(true, true, true, true); gl.depthFunc(gl.EQUAL); if (!far) gl.enable(gl.BLEND); brain(far); gl.depthFunc(gl.LESS); };
   solve(); gl.disable(gl.BLEND); gl.depthMask(true); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   gl.clearDepth(0); gl.clear(gl.DEPTH_BUFFER_BIT); layer(true, gl.GREATER); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT);
-  use(P2); gl.bindVertexArray(va2); gl.drawElements(gl.TRIANGLES, ntri, gl.UNSIGNED_SHORT, 0);
+  if (!noCoil) { use(P2); gl.uniform2f(P2.u.slide, 1.6 * away, -1.25 * away); gl.bindVertexArray(va2); gl.drawElements(gl.TRIANGLES, ntri, gl.UNSIGNED_SHORT, 0); }
   layer(false, gl.LESS);
-  gl.depthMask(false); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); use(SHELL); gl.uniform1f(SHELL.u.dpr, dpr); gl.uniform1f(SHELL.u.gap, 2.6); gl.bindVertexArray(shell.va); gl.drawElements(gl.TRIANGLES, shell.n, gl.UNSIGNED_INT, 0);
+  use(DIG); gl.uniform1f(DIG.u.dp, dpr); gl.uniform1f(DIG.u.heat, heat); gl.uniform1f(DIG.u.tm, calm ? 0 : performance.now() / 1000 % 3600); gl.uniform1i(DIG.u.idp, idPass); gl.uniform1i(DIG.u.flying, !!flight);
+  gl.uniform1i(DIG.u.fx, stim ? stim.mode : 0); gl.uniform1f(DIG.u.st, stim ? stim.st : 0); const lull = stim && stim.mode === 2 && stim.st >= 7, calmed = lull ? Math.min(1, Math.max(0, (stim.st - 9.3) / 2.7)) : 1;
+  gl.uniform1f(DIG.u.dim, .3 + .7 * calmed); gl.uniform1f(DIG.u.heat, stim ? heat * (lull ? .2 + .8 * calmed : .22) : heat); // the resting field fades back so the activity stands out
+  if (lull && stim.st < 9.3) gl.uniform1f(DIG.u.tm, stim.hold);
+  if (stim && stim.mode === 1) { gl.uniform3fv(DIG.u.hot, stim.hot); gl.uniform3fv(DIG.u.far1, [-stim.hot[0], stim.hot[1], stim.hot[2]]); gl.uniform3fv(DIG.u.far2, [stim.hot[0] * .85, stim.hot[1] - 95, stim.hot[2] + 5]); } gl.bindVertexArray(va3);
+  if (idPass) gl.disable(gl.BLEND); else gl.enable(gl.BLEND); gl.depthFunc(gl.LEQUAL); gl.drawElements(gl.POINTS, spotsOn.length, gl.UNSIGNED_INT, 0); gl.depthFunc(gl.LESS);
+  gl.depthMask(false); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); use(SHELL); gl.uniform1f(SHELL.u.dpr, dpr); gl.uniform1f(SHELL.u.gap, 2.6); gl.bindVertexArray(shell.va); 
   gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(null);
 }
+setInterval(() => { if (!calm && !swarming && seen && !running && !document.hidden) draw(); }, 80); // the digits keep ticking
+
+/* opening: grey digits flock in and shape the brain; then the coil slides in and its field turns them red */
+const played = (() => { try { return !!sessionStorage.getItem('zd-intro'); } catch { return false; } })(); // the full opening plays once per visit
+let stim = null, idPass = false, swarming = !calm && !played, noCoil = false, flight = null, heat = swarming ? 0 : 1, away = swarming ? 1 : 0, intro = null;
+if (swarming) cv.style.opacity = 0;
+function swarm() {
+  if (!swarming) return;
+  try { sessionStorage.setItem('zd-intro', '1'); } catch {}
+  intro && intro.abort(); const me = intro = new AbortController(); heat = 0; away = 1;
+  dir = goal.slice(); twist = twGoal = twistFor(goal); placeCoil(); // the coil starts in place, it doesn't turn in
+  noCoil = true; idPass = true; draw(); idPass = false; noCoil = false; // which digits can be seen in the finished picture
+  const W = cv.width, H = cv.height, ids = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, ids);
+  const r = cv.getBoundingClientRect(), k0 = W / r.width, seenIds = []; let mx = 0, my = 0, lo = 1e9, hi = -1e9;
+  for (const i of spotsOn) {
+    const [sx, sy] = screen([smoothPos[i * 3] + cam.f[0] * 2, smoothPos[i * 3 + 1] + cam.f[1] * 2, smoothPos[i * 3 + 2] + cam.f[2] * 2]), u = Math.floor(sx * k0), v = Math.floor(H - sy * k0);
+    if (u < 0 || v < 0 || u >= W || v >= H) continue; const q = (v * W + u) * 4; if (ids[q] + ids[q + 1] * 256 + ids[q + 2] * 65536 !== i + 1) continue;
+    seenIds.push(i); mx += sx; my += sy; lo = Math.min(lo, sx); hi = Math.max(hi, sx);
+  }
+  if (!seenIds.length) { swarming = false; heat = 1; away = 0; cv.style.opacity = 1; draw(); return; }
+  mx /= seenIds.length; my /= seenIds.length;
+  const VW = innerWidth, VH = innerHeight, tall = matchMedia('(max-aspect-ratio:115/100)').matches;
+  const floor = tall ? (go && !go.hidden ? go : tune).getBoundingClientRect().top - 6 - r.top : 0; // tall screens: nothing flies over the buttons or the name
+  const at = (x, y) => [x - r.left, y - r.top], fl = floor + r.top;
+  const list = gl.createBuffer(); gl.bindVertexArray(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, list); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(seenIds), gl.STATIC_DRAW);
+  const air = {ib: list, n: seenIds.length, ft: 0, res: [r.width, r.height], mid: [mx, my], span: [lo, hi], floorY: floor, spread: tall ? .35 : 1, ripple: window.RIPPLE * (tall ? .4 : 1),
+    p0: tall ? at(VW * 1.25, fl * .78) : at(VW * 1.12, VH * .92), p1: tall ? at(VW * .50, fl * .96) : at(VW * .30, VH * 1.02), p2: tall ? at(-VW * .05, fl * .16) : at(VW * .36, -VH * .10)};
+  flight = air; draw(); cv.style.opacity = 1;
+  const END = 3780; let t0 = 0, over = false;
+  const land = () => { if (over) return; over = true; flight = null; swarming = false; gl.deleteBuffer(air.ib); cv.style.opacity = 1; draw(); };
+  const enter = () => { // the coil slides in along its handle; the red spreads out from under it as it arrives
+    let c0 = 0; const move = now => {
+      if (me.signal.aborted) return; c0 = c0 || now; const k = Math.min(1, (now - c0) / 2400);
+      away = Math.pow(1 - k, 4); const h = Math.min(1, Math.max(0, (k - .22) / .68)); heat = h * h * (3 - 2 * h); draw(); // fast at first, then slower and slower until it settles
+      if (k < 1) requestAnimationFrame(move);
+    };
+    requestAnimationFrame(move);
+  };
+  const done = () => { land(); enter(); };
+  const skip = () => { if (me.signal.aborted) return; me.abort(); heat = 1; away = 0; if (over) draw(); else land(); };
+  ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(e => addEventListener(e, skip, {passive: true, signal: me.signal}));
+  addEventListener('resize', () => { if (innerWidth !== VW) skip(); }, {signal: me.signal}); // a changed width moves the brain
+  const fly = now => {
+    if (over) return; t0 = t0 || now; air.ft = now - t0; draw();
+    if (air.ft < END) requestAnimationFrame(fly); else done();
+  };
+  requestAnimationFrame(fly);
+}
+window.RIPPLE = 90;
+const go = document.getElementById('stim'), trace = document.getElementById('trace'), DUR_FX = {1: 5.8, 2: 12};
+const nearest = o => { let best = 0, bd = 1e12; for (let i = 0; i < N; i++) { const d = (pos[i * 3] - o[0]) ** 2 + (pos[i * 3 + 1] - o[1]) ** 2 + (pos[i * 3 + 2] - o[2]) ** 2; if (d < bd) { bd = d; best = i; } } return [smoothPos[best * 3], smoothPos[best * 3 + 1], smoothPos[best * 3 + 2]]; };
+function drawTrace() { // pulses first, then the response, drawn as time passes
+  const g = trace.getContext('2d'), w = trace.width, h = trace.height, m = h / 2; g.clearRect(0, 0, w, h); if (!stim) return;
+  g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, m - 1, w, 2);
+  const D = DUR_FX[stim.mode], X = t => t / D * w, line = (from, to, f, c) => { if (stim.st <= from) return; g.strokeStyle = c; g.lineWidth = 2.5; g.beginPath(); for (let t = from; t <= Math.min(to, stim.st); t += D / w / 3) g.lineTo(X(t), m - f(t) * m * .9); g.stroke(); };
+  if (stim.mode === 1) {
+    line(0, D, t => { let y = 0; for (let k = 0; k < 7; k++) { const a = t - .2 - .7 * k - .2; if (a > 0 && a < .4) y += .45 * Math.sin(a * 32) * Math.exp(-a / .1); } return y; }, '#f1f1f1');
+    g.fillStyle = '#fff'; for (let k = 0; k < 7; k++) for (let j = 0; j < 3; j++) { const t = .2 + .7 * k + .07 * j; if (stim.st > t) g.fillRect(X(t), m * .15, 2.5, m * .85); }
+  } else {
+    line(0, 1.2, t => Math.floor(t * 22) % 2 ? .75 : -.75, '#fff');
+    let phase = 0, prev = 1.2; line(1.2, 7, t => { const u = (t - 1.2) / 5.8; phase += (t - prev) * 2 * Math.PI * (13 - 10 * u); prev = t; const a = .15 + .8 * Math.min(1, u * 2.2); return a * (Math.sin(phase) * .7 + Math.pow(Math.max(0, Math.sin(phase + .9)), 8) * .5); }, '#f1f1f1');
+    line(7, D, t => (.015 + .13 * Math.min(1, Math.max(0, (t - 9.3) / 2.7))) * (Math.sin(t * 23) + Math.sin(t * 57)) * .7, '#f1f1f1');
+  }
+}
+function stopStim() { if (!stim) return; stim = null; go.removeAttribute('aria-label'); go.classList.remove('on'); drawTrace(); draw(); }
+if (go) { go.hidden = calm; go.onclick = () => {
+  if (stim) return stopStim();
+  const me = stim = {mode: kind === 'e' ? 2 : 1, st: 0, t0: 0, hold: performance.now() / 1000 % 3600, hot: kind === 'e' ? [0, 0, 0] : nearest(frame.o)};
+  go.setAttribute('aria-label', 'Stop stimulation'); go.classList.add('on'); trace.width = trace.clientWidth * 2; trace.height = trace.clientHeight * 2;
+  const step = now => { if (stim !== me) return; me.t0 = me.t0 || now; me.st = (now - me.t0) / 1000; if (me.mode === 1) me.hot = nearest(frame.o); if (me.st >= DUR_FX[me.mode]) return stopStim(); draw(); drawTrace(); requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}; $$('[data-k],[data-coil]').forEach(b => b.addEventListener('click', stopStim)); }
+setTimeout(swarm, 120);
 let last = 0, running = false;
 function tick(now) {
   const dt = Math.min(50, now - last || 16), wait = last ? Math.min(200, now - last) : 0; last = now; if (crisp) { slow = wait > 45 ? slow + wait : Math.max(0, slow - 60); if (slow > 700) { // some browsers hold motion at 30 frames a second (33 ms), which is fine;
@@ -372,23 +550,28 @@ function tick(now) {
 }
 const wake = () => { dirty = true; if (!running && seen) { running = true; last = 0; requestAnimationFrame(tick); } };
 onCoil = wake;
+onTms = () => { yawG = 2.05; while (yawG - yaw > Math.PI) yawG -= 2 * Math.PI; while (yawG - yaw < -Math.PI) yawG += 2 * Math.PI; pitchG = .42; wake(); };
+onMontage = m => { setMontage(m); $$('[data-m]').forEach(x => x.setAttribute('aria-pressed', x.dataset.m === m));
+  yawG = {rul: -1.95, bt: -2.9, bf: 2.75}[m]; while (yawG - yaw > Math.PI) yawG -= 2 * Math.PI; while (yawG - yaw < -Math.PI) yawG += 2 * Math.PI; pitchG = {rul: .55, bt: .4, bf: .38}[m]; wake(); };
 
 /* pointer: grab the coil to move it, grab the brain to turn it */
 // the coil keeps its on-screen offset from the pointer, so it can be held anywhere, handle included
+let padI = 0; const pickPad = e => { const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = -1, bd = e.pointerType === 'mouse' ? 34 : 46;
+  els.c.forEach((c, j) => { const p = screen(c), d = Math.hypot(p[0] - x, p[1] - y), facing = V.dot(els[j], cam.f) > -.25; if (facing && d < bd) { bd = d; best = j; } }); return best; };
 let drag = null, lastP = null, grab = [0, 0, 0], hold = [0, 0]; const held = e => hitHead({clientX: e.clientX + hold[0], clientY: e.clientY + hold[1]}).p;
-cv.addEventListener('touchstart', e => { if (overCoil(e.touches[0])) e.preventDefault(); }, {passive: false});
-cv.addEventListener('pointerdown', e => { if (e.button) return; drag = overCoil(e) ? 'coil' : 'turn'; lastP = [e.clientX, e.clientY]; if (drag === 'coil') { const r = cv.getBoundingClientRect(), o = screen(frame.o); hold = [o[0] + r.left - e.clientX, o[1] + r.top - e.clientY]; grab = V.add(frame.o, held(e), -1); } cv.setPointerCapture(e.pointerId); cv.classList.add('on'); wake(); });
+cv.addEventListener('touchstart', e => { if (kind === 'e' ? pickPad(e.touches[0]) >= 0 : overCoil(e.touches[0])) e.preventDefault(); }, {passive: false});
+cv.addEventListener('pointerdown', e => { if (e.button) return; if (kind === 'e' && (padI = pickPad(e)) >= 0) { const r = cv.getBoundingClientRect(), o = screen(els.c[padI]); hold = [o[0] + r.left - e.clientX, o[1] + r.top - e.clientY]; drag = 'pad'; cv.setPointerCapture(e.pointerId); cv.classList.add('on'); wake(); return; } drag = kind !== 'e' && overCoil(e) ? 'coil' : 'turn'; lastP = [e.clientX, e.clientY]; if (drag === 'coil') { const r = cv.getBoundingClientRect(), o = screen(frame.o); hold = [o[0] + r.left - e.clientX, o[1] + r.top - e.clientY]; grab = V.add(frame.o, held(e), -1); } cv.setPointerCapture(e.pointerId); cv.classList.add('on'); wake(); });
 cv.addEventListener('pointermove', e => {
-  if (!drag) { if (cam && e.pointerType === 'mouse') cv.style.cursor = overCoil(e) ? 'move' : 'grab'; return; }
-  if (drag === 'coil') goal = clampDir(V.add(held(e), grab, 1)); else { yawG += (e.clientX - lastP[0]) * .008; pitchG = Math.max(-.2, Math.min(1.45, pitchG + (e.clientY - lastP[1]) * .006)); lastP = [e.clientX, e.clientY]; }
+  if (!drag) { if (cam && e.pointerType === 'mouse') cv.style.cursor = (kind === 'e' ? pickPad(e) >= 0 : overCoil(e)) ? 'move' : 'grab'; return; }
+  if (drag === 'pad') { els.moved = padI; const u = clampDir(held(e)); els[padI].splice(0, 3, ...V.norm(u.map((x, k) => x / SC[k]))); $$('[data-m]').forEach(x => x.setAttribute('aria-pressed', 'false')); }
+  else if (drag === 'coil') goal = clampDir(V.add(held(e), grab, 1)); else { yawG += (e.clientX - lastP[0]) * .008; pitchG = Math.max(-.2, Math.min(1.45, pitchG + (e.clientY - lastP[1]) * .006)); lastP = [e.clientX, e.clientY]; }
   wake();
 });
 const drop = () => { drag = null; cv.classList.remove('on'); }; cv.addEventListener('pointerup', drop); cv.addEventListener('pointercancel', drop);
-cv.addEventListener('keydown', e => { const s = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1]}[e.key]; if (!s) return; e.preventDefault(); goal = clampDir(V.add(V.add(goal, cam.right, s[0] * .09), cam.up, s[1] * .09)); wake(); });
 spots.forEach(b => b.onclick = () => { const t = b.dataset.t; goal = dirOf(targets[t]); yawG = {dlpfc: 2.05, motor: 1.75, sma: 2.3}[t]; while (yawG - yaw > Math.PI) yawG -= 2 * Math.PI; while (yawG - yaw < -Math.PI) yawG += 2 * Math.PI; pitchG = {dlpfc: .42, motor: .6, sma: .85}[t]; cv.focus({preventScroll: true}); wake(); });
 new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) wake(); }).observe(cv);
 const refit = () => { room = null; wake(); }; new ResizeObserver(refit).observe(cv); new ResizeObserver(refit).observe(words); document.fonts && document.fonts.ready.then(refit);
 cv.addEventListener('webglcontextlost', () => { $('.fallback').hidden = false; });
-window.__coil = {get g() { const r = cv.getBoundingClientRect(); return grip.map(([c]) => { const p = screen(c); return [p[0] + r.left, p[1] + r.top]; }); }, get s() { return {dir, goal, peak, R, yaw, pitch, o: screen(frame.o)}; }};
+window.__coil = {get pads() { return els.c.map(screen); }, get gap() { return Math.hypot(...V.add(els.c[0], els.c[1], -1)); }, get g() { const r = cv.getBoundingClientRect(); return grip.map(([c]) => { const p = screen(c); return [p[0] + r.left, p[1] + r.top]; }); }, get s() { return {dir, goal, peak, R, yaw, pitch, o: screen(frame.o)}; }};
 wake();
 })();

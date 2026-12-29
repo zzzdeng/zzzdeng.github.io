@@ -16,7 +16,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="images/butterfly.png">
 <link rel="preload" href="assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/site.css?v=20261229">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Zhi-De Deng","honorificSuffix":"PhD","url":"https://www.zzzdeng.net/","jobTitle":"Neuroengineer","sameAs":["https://www.linkedin.com/in/zhi-de-deng-36864219/","https://scholar.google.com/citations?user=XVOI8lgAAAAJ","https://orcid.org/0000-0001-8925-0871"]}</script>
 </head>
 <body>
@@ -32,15 +32,13 @@
 <main>
 <div class="stage" id="home">
   <div class="view">
-    <canvas id="brain" tabindex="0" role="img" aria-label="Zhi’s own cortex, from an MRI, with a magnetic stimulation coil over it. Lines show the electric field the coil induces, closer together where it is stronger. Drag the coil, or use the arrow keys, to move it."></canvas>
-    <img class="fallback" src="images/brain-still.jpg" alt="A glass brain under a figure-8 coil, with lines showing the electric field the coil induces" hidden>
-    <button class="spot off" data-t="dlpfc"><span>Prefrontal</span></button>
-    <button class="spot off" data-t="motor"><span>Motor hand area</span></button>
-    <button class="spot off" data-t="sma"><span>Supplementary motor area</span></button>
+    <canvas id="brain" role="img" aria-label="Zhi’s own cortex, from an MRI, drawn in zeros and ones, under a magnetic stimulation coil. Red shows where the induced electric field is strongest. Drag the coil to move it."></canvas>
+    <img class="fallback" src="images/brain-still.jpg" alt="A brain drawn in zeros and ones under a figure-8 coil, red where the induced electric field is strongest" hidden>
     <div class="tune">
-      <div class="seg" role="group" aria-label="Coil shape"><button data-k="8" aria-pressed="true">Figure-8</button><button data-k="c" aria-pressed="false">Circular</button><button data-k="b" aria-pressed="false">Butterfly</button></div>
+      <div class="stim"><button id="stim"><svg class="go" viewBox="0 0 34 18" aria-hidden="true"><path d="M1 14H4V3V14H8V3V14H12V3V14H16C18 14 18 7 21 7S23 17 26 17S28 12 30 14H33"/></svg><svg class="halt" viewBox="0 0 18 18" aria-hidden="true"><rect x="4" y="4" width="10" height="10" rx="1.5"/></svg><b>Stimulate</b><canvas id="trace" aria-hidden="true"></canvas></button></div>
+      <div class="pick"><div class="seg" role="group" aria-label="Stimulation type"><span class="tms"><button data-k="tms" aria-label="TMS, Figure-8 coil" aria-pressed="true" aria-haspopup="menu" aria-expanded="false"><span>TMS</span> <span aria-hidden="true">&#9662;</span></button><span id="coils" role="menu" hidden><button data-coil="8" role="menuitemradio" aria-checked="true">Figure-8</button><button data-coil="b" role="menuitemradio" aria-checked="false">Butterfly</button></span></span><button data-k="e" aria-pressed="false">ECT</button></div></div>
+      
       <label class="slider">Coil size<input id="size" type="range" min="15" max="70" step="1" value="35"></label>
-      <div class="scale" aria-hidden="true"><span>Weak field</span><i></i><span>Peak</span></div>
     </div>
   </div>
 
@@ -577,6 +575,6 @@
 
 <dialog id="box" aria-label="Enlarged figure"><button class="close">Close</button><img alt=""></dialog>
 <script src="assets/cortex.js" defer></script>
-<script src="assets/site.js" defer></script>
+<script src="assets/site.js?v=20261229" defer></script>
 </body>
 </html>
