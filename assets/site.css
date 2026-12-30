@@ -283,3 +283,17 @@ dialog img{width:min(92vw,900px);max-height:92vh;object-fit:contain}
 
 .pick .seg{grid-template-columns:repeat(4,1fr);width:14rem}#stim{width:14rem}.pick .seg>button[data-k=e],.pick .seg>button[data-k=d]{border-radius:0}
 @media (max-aspect-ratio:115/100){.tune>.pick{flex:1 1 100%}.pick .seg{width:100%}.tune>.stim{flex:1 1 100%}#stim{width:100%}}
+
+/* quieter header buttons: outlined, not filled; the selector is solid so nothing shows through it */
+.bar .cv,.bar .menu{background:none;color:inherit;border:1.5px solid currentColor}
+.bar .cv:hover{border-color:var(--red)}
+.bar .menu{min-height:2.75rem;min-width:4.75rem}
+@media(min-width:821px){.bar .menu{display:none}}
+.pick .seg{background:var(--dark)}
+.pick .seg [aria-pressed=true]{background:var(--light)}
+.lede{text-wrap:balance}
+/* tall screens read name, then brain, then controls */
+@media (max-aspect-ratio:115/100) and (min-height:481px){
+  .panel{align-items:flex-start;padding-top:4.4rem}
+  .fallback{height:42%;top:36%}
+}

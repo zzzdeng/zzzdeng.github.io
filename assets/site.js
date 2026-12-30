@@ -463,7 +463,7 @@ let cam, room = null;
 const tune = $('.tune'), words = $('.intro .inner');
 function measure() { // the space the text leaves free: beside it in wide windows, above it in tall ones
   const c = cv.getBoundingClientRect(), t = words.getBoundingClientRect(), w = c.width, h = c.height, left = t.left - c.left, top = t.top - c.top, bar = $('.bar').offsetHeight, th = () => tune.offsetHeight, put = (x, y, wd) => { tune.style.setProperty('--x', x + 'px'); tune.style.setProperty('--w', wd + 'px'); if (y !== null) tune.style.setProperty('--y', y + 'px'); };
-  if (matchMedia('(max-aspect-ratio:115/100)').matches) { put(left, null, Math.min(w - left * 2, 620)); const y = top - th() - Math.max(18, h * .034); put(left, y, Math.min(w - left * 2, 620)); room = [left, bar + 4, w - left, y - 12]; }
+  if (matchMedia('(max-aspect-ratio:115/100)').matches) { put(left, null, Math.min(w - left * 2, 620)); const below = innerHeight > 480, y = below ? h - th() - Math.max(18, h * .034) : top - th() - Math.max(18, h * .034); put(left, y, Math.min(w - left * 2, 620)); room = [left, below ? t.bottom - c.top + 8 : bar + 4, w - left, y - 12]; }
   else { const x = left + t.width + Math.max(28, w * .025), x1 = w - left, wd = Math.min(x1 - x, 620), mid = (x + x1) / 2; put(mid - wd / 2, null, wd); const y = h - th() - Math.max(12, h * .045); put(mid - wd / 2, y, wd); const spare = Math.max(0, x1 - x - (y - bar - 18) * 200 / 176); room = [x, bar + 4, x1 - spare * .5, y - 14]; const c = (room[0] + room[2]) / 2; put(Math.max(x, c - wd / 2), y, wd); }
 }
 function camera() {
@@ -568,7 +568,7 @@ function swarm() {
   const at = (x, y) => [x - r.left, y - r.top], fl = floor + r.top;
   const list = gl.createBuffer(); gl.bindVertexArray(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, list); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(seenIds), gl.STATIC_DRAW);
   const air = {ib: list, n: seenIds.length, ft: 0, res: [r.width, r.height], mid: [mx, my], span: [lo, hi], floorY: floor, spread: tall ? .35 : 1, ripple: window.RIPPLE * (tall ? .4 : 1),
-    p0: tall ? at(VW * 1.25, fl * .78) : at(VW * 1.12, VH * .92), p1: tall ? at(VW * .50, fl * .96) : at(VW * .30, VH * 1.02), p2: tall ? at(-VW * .05, fl * .16) : at(VW * .36, -VH * .10)};
+    p0: tall ? at(VW * 1.25, fl * .78) : at(VW * 1.12, VH * .92), p1: tall ? at(VW * .50, fl * .96) : at(VW * .30, VH * 1.02), p2: tall ? at(-VW * .05, fl * .52) : at(VW * .36, -VH * .10)};
   flight = air; draw(); cv.style.opacity = 1;
   const END = 3780; let t0 = 0, over = false;
   const land = () => { if (over) return; over = true; flight = null; swarming = false; gl.deleteBuffer(air.ib); cv.style.opacity = 1; draw(); };
