@@ -20,7 +20,9 @@ $$('.zoom').forEach(b => b.onclick = () => { const i = $('img', box); i.src = b.
 box.onclick = e => { if (e.target === box || e.target.closest('.close')) box.close(); };
 
 const film = $('#film'), reel = $('video', film);
-$('.watch').onclick = () => { $$('video').forEach(v => v.pause()); film.showModal(); reel.play().catch(() => {}); };
+const show = (src, poster) => { reel.poster = poster; reel.src = src; film.showModal(); reel.play().catch(() => {}); };
+$('.watch').onclick = () => show('videos/mist-making-of.mp4', 'videos/mist-making-of-poster.jpg');
+$$('.play').forEach(a => a.onclick = e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); show(a.getAttribute('href'), a.dataset.poster); });
 film.onclick = e => { if (e.target === film || e.target.closest('.close')) film.close(); };
 film.onclose = () => reel.pause();
 

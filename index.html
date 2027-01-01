@@ -16,7 +16,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="images/butterfly.png">
 <link rel="preload" href="assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css?v=20261231">
+<link rel="stylesheet" href="assets/site.css?v=20270101">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Zhi-De Deng","honorificSuffix":"PhD","url":"https://www.zzzdeng.net/","jobTitle":"Neuroengineer","sameAs":["https://www.linkedin.com/in/zhi-de-deng-36864219/","https://scholar.google.com/citations?user=XVOI8lgAAAAJ","https://orcid.org/0000-0001-8925-0871"]}</script>
 </head>
 <body>
@@ -85,11 +85,11 @@
     <h2 id="dev-h">Devices</h2>
     <div class="films">
       <figure>
-        <video controls playsinline preload="none" poster="videos/mist-device-poster.jpg" width="1920" height="1080"><source src="videos/mist-device.mp4" type="video/mp4"></video>
-        <figcaption><h3>MIST</h3><p>Multichannel individualized stimulation therapy. A 15-channel stimulator for electroconvulsive therapy that checks current and voltage on every pulse and enforces FDA energy limits automatically. Research prototype; patent pending.</p><button class="watch" data-film="#film">Making of</button></figcaption>
+        <a class="play" href="videos/mist-device.mp4" data-poster="videos/mist-device-poster.jpg" aria-label="Play the MIST video"><img src="videos/mist-device-poster.jpg" alt="" width="1920" height="1080" loading="lazy"></a>
+        <figcaption><h3>MIST</h3><p>Multichannel individualized stimulation therapy. A 15-channel stimulator for electroconvulsive therapy that checks current and voltage on every pulse and enforces FDA energy limits automatically. Research prototype; patent pending.</p><button class="watch">Making of</button></figcaption>
       </figure>
       <figure>
-        <video controls playsinline preload="none" poster="videos/single-channel-device-poster.jpg" width="1920" height="1080"><source src="videos/single-channel-device.mp4" type="video/mp4"></video>
+        <a class="play" href="videos/single-channel-device.mp4" data-poster="videos/single-channel-device-poster.jpg" aria-label="Play the PROTECT video"><img src="videos/single-channel-device-poster.jpg" alt="" width="1920" height="1080" loading="lazy"></a>
         <figcaption><h3>PROTECT</h3><p>A single-channel stimulation therapy system with programmable waveforms and adjustable current amplitude. Research prototype; patent pending.</p></figcaption>
       </figure>
     </div>
@@ -109,7 +109,7 @@
 <section class="papers" id="papers" aria-labelledby="pap-h">
   <div class="wrap">
     <h2 id="pap-h">Recent papers</h2>
-    <p class="note">From 2024 on. The <a href="files/CV_ZhiDeDeng_2026-12.pdf" target="_blank" rel="noopener">full CV</a> and <a href="https://scholar.google.com/citations?user=XVOI8lgAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a> list everything.</p>
+    <p class="note">From 2024 on. The <a href="files/CV_ZhiDeDeng_2027-01.pdf" target="_blank" rel="noopener">full CV</a> and <a href="https://scholar.google.com/citations?user=XVOI8lgAAAAJ&amp;hl=en" target="_blank" rel="noopener">Google Scholar</a> list everything.</p>
     <div class="filters" role="group" aria-label="Filter papers by topic"><button aria-pressed="true" data-g="">All topics</button><button aria-pressed="false" data-g="Modeling and methods">Modeling and methods</button><button aria-pressed="false" data-g="Devices, dosing and outcomes">Devices, dosing and outcomes</button><button aria-pressed="false" data-g="Imaging and biomarkers">Imaging and biomarkers</button><button aria-pressed="false" data-g="Clinical applications">Clinical applications</button><button aria-pressed="false" data-g="Targeting and dosimetry">Targeting and dosimetry</button><button aria-pressed="false" data-g="Biophysics and other">Biophysics and other</button></div>
     <!-- To add a paper: copy one <li class="paper"> block and place it by month, newest first. data-group must match a filter button above. -->
     <ol id="paperlist">
@@ -574,8 +574,8 @@
 </main>
 
 <dialog id="box" aria-label="Enlarged figure"><button class="close">Close</button><img alt=""></dialog>
-<dialog id="film" aria-label="The making of MIST"><button class="close">Close</button><video controls playsinline preload="none" poster="videos/mist-making-of-poster.jpg" width="1920" height="1080"><source src="videos/mist-making-of.mp4" type="video/mp4"></video></dialog>
+<dialog id="film" aria-label="Video"><button class="close" aria-label="Close">&#215;</button><video controls playsinline autofocus preload="none" width="1920" height="1080"></video></dialog>
 <script src="assets/cortex.js" defer></script>
-<script src="assets/site.js?v=20261231" defer></script>
+<script src="assets/site.js?v=20270101" defer></script>
 </body>
 </html>
