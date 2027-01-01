@@ -297,3 +297,10 @@ dialog img{width:min(92vw,900px);max-height:92vh;object-fit:contain}
   .panel{align-items:flex-start;padding-top:4.4rem}
   .fallback{height:42%;top:36%}
 }
+/* no jump on load: the controls fade in once site.js has placed them */
+.tune{visibility:hidden;opacity:0}.tune.set{visibility:visible;opacity:1;transition:opacity .35s}
+/* half-screen windows and tablets: keep the buttons the same size as in a full window */
+@media (max-aspect-ratio:115/100) and (min-width:620px){.tune{left:50%;transform:translateX(-50%)}.tune>.pick{flex:0 0 auto}.pick .seg{width:14rem}.tune>.stim{flex:0 0 auto}#stim{width:14rem}}
+/* the making-of film: a text button under MIST that opens it over the page */
+.watch{margin-top:.7rem;padding:0;border:0;background:none;color:var(--light);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:.25em}.watch:hover{color:var(--glow)}
+#film{background:#000;width:min(94vw,160vh,1280px);max-width:none;overflow:visible}#film video{display:block;width:100%;height:auto}

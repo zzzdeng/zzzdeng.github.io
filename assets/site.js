@@ -19,6 +19,11 @@ const box = $('#box');
 $$('.zoom').forEach(b => b.onclick = () => { const i = $('img', box); i.src = b.dataset.full; i.alt = b.getAttribute('aria-label').replace(/^Enlarge[^:]*: /, ''); box.showModal(); });
 box.onclick = e => { if (e.target === box || e.target.closest('.close')) box.close(); };
 
+const film = $('#film'), reel = $('video', film);
+$('.watch').onclick = () => { $$('video').forEach(v => v.pause()); film.showModal(); reel.play().catch(() => {}); };
+film.onclick = e => { if (e.target === film || e.target.closest('.close')) film.close(); };
+film.onclose = () => reel.pause();
+
 /* front panel: a scope that holds still. Pointing at a link sweeps in that link's pulse train once, then stops, so it doesn't pull the eye from the text. */
 {
   const el = $('#scope'), g = el.getContext('2d'), name = $('#chan'), sort = $('#wave');
@@ -465,6 +470,7 @@ function measure() { // the space the text leaves free: beside it in wide window
   const c = cv.getBoundingClientRect(), t = words.getBoundingClientRect(), w = c.width, h = c.height, left = t.left - c.left, top = t.top - c.top, bar = $('.bar').offsetHeight, th = () => tune.offsetHeight, put = (x, y, wd) => { tune.style.setProperty('--x', x + 'px'); tune.style.setProperty('--w', wd + 'px'); if (y !== null) tune.style.setProperty('--y', y + 'px'); };
   if (matchMedia('(max-aspect-ratio:115/100)').matches) { put(left, null, Math.min(w - left * 2, 620)); const below = innerHeight > 480, y = below ? h - th() - Math.max(18, h * .034) : top - th() - Math.max(18, h * .034); put(left, y, Math.min(w - left * 2, 620)); room = [left, below ? t.bottom - c.top + 8 : bar + 4, w - left, y - 12]; }
   else { const x = left + t.width + Math.max(28, w * .025), x1 = w - left, wd = Math.min(x1 - x, 620), mid = (x + x1) / 2; put(mid - wd / 2, null, wd); const y = h - th() - Math.max(12, h * .045); put(mid - wd / 2, y, wd); const spare = Math.max(0, x1 - x - (y - bar - 18) * 200 / 176); room = [x, bar + 4, x1 - spare * .5, y - 14]; const c = (room[0] + room[2]) / 2; put(Math.max(x, c - wd / 2), y, wd); }
+  if (!document.fonts || document.fonts.status === 'loaded') tune.classList.add('set'); // show the controls only once they are where they will stay
 }
 function camera() {
   const w = cv.clientWidth, h = cv.clientHeight, f = [Math.cos(pitch) * Math.sin(yaw) * -1, -Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch)];
